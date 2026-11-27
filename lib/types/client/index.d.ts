@@ -29,7 +29,7 @@ export interface Config {
     };
 }
 export declare const Config: z<Config>;
-/** Required service: the ui-session status snapshot (running, pending, completion reminder). */
+/** Required Session UI and status-table services. */
 export declare const inject: string[];
 /**
  * Client plugin body: mount the favicon monitor over the ui-session status

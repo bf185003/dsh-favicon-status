@@ -6,7 +6,7 @@
  * with the in-UI state.
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types';
-import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client';
+import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client';
 /** One session's tab-indicator state. */
 export type TabSessionState = 'running' | 'pending' | 'done' | 'idle';
 /** Aggregate counts per non-idle tab state across the session status snapshot. */
@@ -33,9 +33,9 @@ export declare const EMPTY_TAB_COUNTS: TabCounts;
 export declare function sessionTabState(status: SessionStatus | undefined, recentlyDone?: boolean): TabSessionState;
 /**
  * Aggregate every published session status into tab counts; idle sessions do
- * not count. While any session runs the completion reminders are dropped from
- * the counts: live activity owns the tab (blue, spinning), and a ring mixing
- * blue with green would report a running task as finished.
+ * not count. The states coexist in the ring: a finished session beside a
+ * running one paints a green wedge next to the spinning blue one, so the tab
+ * reports partial completion instead of hiding it behind live activity.
  * @param statuses - the ui-session status snapshot (`ctx.uiSession.sessionStatus`).
  * @param recentlyDone - ids whose running→idle transition is still within the
  * monitor's visibility window (shown green).

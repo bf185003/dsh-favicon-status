@@ -13,6 +13,7 @@
 import z from '@deepseek-ai/schemastery'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+import type {} from '@deepseek-ai/dsh-client-ui-session-status/client'
 import { createCanvasRenderer, type FaviconPalette } from './favicon.ts'
 import { createTabStatusMonitor } from './monitor.ts'
 
@@ -46,7 +47,7 @@ export const Config: z<Config> = z.object({
   }).default(DEFAULT_PALETTE),
 })
 
-/** Required service: the ui-session status snapshot (running, pending, completion reminder). */
+/** Required Session UI and status-table services. */
 export const inject = ['uiSession', 'uiSession.sessionStatus']
 
 /**

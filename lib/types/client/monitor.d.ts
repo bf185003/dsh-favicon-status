@@ -1,4 +1,4 @@
-import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client';
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client';
 import type { FaviconRenderer } from './favicon.ts';
 /** Monitor tuning; every field optional so the defaults stay deployment-tunable through Config. */
 export interface TabStatusOptions {

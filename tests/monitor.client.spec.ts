@@ -6,9 +6,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { FaviconRenderer } from '../src/client/favicon.ts'
 import { createTabStatusMonitor, type TabStatusMonitor, type TabStatusSource } from '../src/client/monitor.ts'
-import type { SessionStatus, SessionStatusSnapshot, TabCounts } from '../src/client/status.ts'
+import type { TabCounts } from '../src/client/status.ts'
 
 /** Minimal status entry: the monitor reads only the status fields through aggregation. */
 function status(over: Partial<SessionStatus> = {}): SessionStatus {
@@ -97,6 +98,7 @@ describe('createTabStatusMonitor', () => {
   beforeEach(() => { document.head.innerHTML = '' })
   afterEach(() => {
     document.head.innerHTML = ''
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
     vi.useRealTimers()
     vi.unstubAllGlobals()
   })
@@ -114,9 +116,9 @@ describe('createTabStatusMonitor', () => {
     expect(calls[1]!.counts).toEqual({ running: 1, pending: 1, done: 0 })
   })
 
-  it('keeps background completion reminders out of the counts while a session runs', () => {
+  it('keeps background completion reminders in the counts next to a running session', () => {
     const { calls } = bench({ a: status({ completionUnread: true }), b: status({ running: true }) })
-    expect(calls[0]!.counts).toEqual({ running: 1, pending: 0, done: 0 })
+    expect(calls[0]!.counts).toEqual({ running: 1, pending: 0, done: 1 })
   })
 
   it('swaps the favicon href to the rendered data URL', () => {
@@ -202,20 +204,32 @@ describe('createTabStatusMonitor', () => {
     expect(calls).toHaveLength(settled)
   })
 
-  it('hides the done window while any session runs (live activity owns the tab)', () => {
+  it('keeps the done window green next to a running session (the ring splits)', () => {
     vi.useFakeTimers()
     const { link, status: source, calls } = bench({ a: status({ running: true }) })
     // A finishes; the done window opens.
     source.set({ a: status() })
     expect(calls[calls.length - 1]!.counts).toEqual({ running: 0, pending: 0, done: 1 })
-    // B starts running inside the window: the counts drop the reminder and the
-    // ring spins blue again instead of staying green.
+    // B starts running inside the window: the reminder stays in the counts and
+    // the ring shows both the spinning blue and the green wedge.
     source.set({ a: status({ completionUnread: true }), b: status({ running: true }) })
-    expect(calls[calls.length - 1]!.counts).toEqual({ running: 1, pending: 0, done: 0 })
+    expect(calls[calls.length - 1]!.counts).toEqual({ running: 1, pending: 0, done: 1 })
     const first = calls[calls.length - 1]!.rotation
     vi.advanceTimersByTime(250)
     expect(calls[calls.length - 1]!.rotation).not.toBe(first)
     expect(link.getAttribute('href')).toMatch(/^data:image\/png/)
+  })
+
+  it('slows the spin while the tab is hidden so the 1 Hz throttle keeps the rotation legible', () => {
+    vi.useFakeTimers()
+    const { calls } = bench({ a: status({ running: true }) })
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    const before = calls[calls.length - 1]!.rotation
+    // One second of a five-second period advances ~72°, so a 1 Hz background
+    // tick still shows clockwise movement instead of an aliased crawl.
+    vi.advanceTimersByTime(1000)
+    expect(calls[calls.length - 1]!.rotation - before).toBeCloseTo((Math.PI * 2) / 5, 1)
   })
 
   it('removes the visibility listener on dispose', () => {

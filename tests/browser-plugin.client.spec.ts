@@ -7,9 +7,10 @@
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { UiSessionService } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import { apply, Config, inject } from '../src/client/index.ts'
 import { apply as applyNode } from '../src/index.ts'
-import type { SessionStatus, SessionStatusSnapshot } from '../src/client/status.ts'
 
 /** Minimal status entry: the monitor reads only the status fields through aggregation. */
 function status(over: Partial<SessionStatus> = {}): SessionStatus {
@@ -67,7 +68,7 @@ async function bench(entries: Record<string, SessionStatus>): Promise<{
 }> {
   const ctx = new Context()
   const status = makeStatus(entries)
-  ctx.provide('uiSession', { sessionStatus: status.source } as never)
+  ctx.provide('uiSession', { sessionStatus: status.source } as unknown as UiSessionService)
   ctx.provide('uiSession.sessionStatus', status.source as never)
   const link = document.createElement('link')
   link.rel = 'icon'

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.0-rc.10 (2026-11-27)
+
+- Mixed states stay mixed: the aggregate no longer drops completion reminders
+  while a session runs, so one finished and one running session paints a green
+  wedge next to the spinning blue one and the tab shows partial completion.
+- Background tabs are throttled to roughly one timer tick per second, which
+  aliased the 1.2 s spin period into a near-static ring. The period stretches
+  fivefold while the page is hidden, so each allowed tick advances about 72°
+  and the rotation stays legible.
+
+## 0.1.0-rc.9 (2026-11-17)
+
+- Wait for the `uiSession.sessionStatus` service and track the kernel's current
+  `SessionStatus` fields, including `completionFailed`.
+
 ## 0.1.0-rc.8 (2026-09-12)
 
 - Adapt to the DSH 0.1.6-alpha client: the browser half subscribes to the

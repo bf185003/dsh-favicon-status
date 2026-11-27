@@ -5,10 +5,10 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import {
   aggregateTabCounts, EMPTY_TAB_COUNTS, isEmptyTabCounts, sessionTabState,
 } from '../src/client/status.ts'
-import type { SessionStatus, SessionStatusSnapshot } from '../src/client/status.ts'
 
 /** Minimal status entry: derivation reads only running/pendingInteraction/completionUnread. */
 function status(over: Partial<SessionStatus> = {}): SessionStatus {
@@ -73,12 +73,21 @@ describe('aggregateTabCounts', () => {
     expect(aggregateTabCounts(snapshot({ a: status(), b: status() }))).toEqual(EMPTY_TAB_COUNTS)
   })
 
-  it('drops the completion reminders while any session runs (live activity owns the tab)', () => {
+  it('keeps completion reminders next to running sessions so the ring can split', () => {
     const counts = aggregateTabCounts(snapshot({
       a: status({ completionUnread: true }),
       b: status({ running: true }),
     }))
-    expect(counts).toEqual({ running: 1, pending: 0, done: 0 })
+    expect(counts).toEqual({ running: 1, pending: 0, done: 1 })
+  })
+
+  it('combines running, pending, and done in one snapshot', () => {
+    const counts = aggregateTabCounts(snapshot({
+      a: status({ completionUnread: true }),
+      b: status({ running: true }),
+      c: status({ pendingInteraction: pendingFor('c') }),
+    }))
+    expect(counts).toEqual({ running: 1, pending: 1, done: 1 })
   })
 
   it('counts recently-done ids as done and ignores everything else', () => {

@@ -6,17 +6,7 @@
  * with the in-UI state.
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-
-/** One session's status facts needed by the favicon indicator. */
-export interface SessionStatus {
-  readonly running: boolean | undefined
-  readonly pendingInteraction: unknown | undefined
-  readonly completionUnread: boolean
-  readonly completionFailed: boolean
-}
-
-/** Session statuses keyed by identity. */
-export type SessionStatusSnapshot = ReadonlyMap<SessionId, SessionStatus>
+import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 
 /** One session's tab-indicator state. */
 export type TabSessionState = 'running' | 'pending' | 'done' | 'idle'
@@ -53,9 +43,9 @@ export function sessionTabState(status: SessionStatus | undefined, recentlyDone 
 
 /**
  * Aggregate every published session status into tab counts; idle sessions do
- * not count. While any session runs the completion reminders are dropped from
- * the counts: live activity owns the tab (blue, spinning), and a ring mixing
- * blue with green would report a running task as finished.
+ * not count. The states coexist in the ring: a finished session beside a
+ * running one paints a green wedge next to the spinning blue one, so the tab
+ * reports partial completion instead of hiding it behind live activity.
  * @param statuses - the ui-session status snapshot (`ctx.uiSession.sessionStatus`).
  * @param recentlyDone - ids whose running→idle transition is still within the
  * monitor's visibility window (shown green).
@@ -74,7 +64,6 @@ export function aggregateTabCounts(
       case 'idle': break
     }
   }
-  if (counts.running > 0) counts.done = 0
   return counts
 }
 

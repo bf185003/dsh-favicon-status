@@ -5,16 +5,23 @@
  * (HMR safety). Timer ticks compute the rotation from the wall clock, so a
  * throttled background tab still advances the spin on every allowed tick.
  *
+ * Hidden tabs are throttled to roughly one timer tick per second, so the spin
+ * period stretches while the page is hidden: each allowed tick then advances
+ * about 72° instead of aliasing into a crawl. The slow period applies only
+ * while the page is hidden.
+ *
  * The monitor also tracks running→idle transitions: a session that finished
  * while the user watched (so the kernel never armed its completion reminder)
  * stays shown green for the done-visibility window, then fades back to the
  * default favicon when nothing else indicates. The window is a background
- * reminder only: returning to the page clears it immediately, and while any
- * session runs the live activity owns the tab (blue, spinning).
+ * reminder only: returning to the page clears it immediately, and the states
+ * coexist in the ring, so a finished session beside a running one paints a
+ * green wedge next to the spinning blue one.
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { FaviconRenderer } from './favicon.ts'
-import type { SessionStatusSnapshot, TabCounts } from './status.ts'
+import type { TabCounts } from './status.ts'
 import { aggregateTabCounts, EMPTY_TAB_COUNTS, isEmptyTabCounts } from './status.ts'
 
 /** Monitor tuning; every field optional so the defaults stay deployment-tunable through Config. */
@@ -134,7 +141,14 @@ export function createTabStatusMonitor(
     if (link !== null) link.href = dataUrl
   }
 
-  const rotationOf = (): number => ((Date.now() % spinMs) / spinMs) * Math.PI * 2
+  /**
+   * Hidden tabs get roughly one timer tick per second; a fivefold slower
+   * period keeps each sampled tick at ~72°, a legible clockwise rotation
+   * instead of an aliased crawl. The factor applies only while hidden.
+   */
+  const HIDDEN_SPIN_FACTOR = 5
+  let activeSpinMs = doc.visibilityState === 'visible' ? spinMs : spinMs * HIDDEN_SPIN_FACTOR
+  const rotationOf = (): number => ((Date.now() % activeSpinMs) / activeSpinMs) * Math.PI * 2
 
   /**
    * Full re-evaluation: detect running→idle transitions, prune expired done
@@ -167,10 +181,10 @@ export function createTabStatusMonitor(
     for (const [id, until] of doneUntil) {
       if (until <= now) doneUntil.delete(id)
     }
-    // The done window is a background reminder: while any session runs the
-    // live activity owns the tab (blue, spinning), so the window does not
-    // participate in the counts until every session is quiet again.
-    const recentlyDone = doneUntil.size > 0 && runningIds.size === 0 ? new Set(doneUntil.keys()) : undefined
+    // The done window participates in the counts even while another session
+    // runs: the ring splits (green wedge next to the spinning blue), so the
+    // tab reports partial completion instead of hiding it.
+    const recentlyDone = doneUntil.size > 0 ? new Set(doneUntil.keys()) : undefined
     counts = aggregateTabCounts(statuses, recentlyDone)
     if (isEmptyTabCounts(counts)) {
       restore()
@@ -187,12 +201,13 @@ export function createTabStatusMonitor(
   }
 
   const unsubscribeStatus = sessionStatus.subscribe(evaluate)
-  // The done window is a background reminder: returning to the page (tab
-  // visible) means the user sees the UI itself, so the green reminder clears
-  // immediately instead of outliving its window.
+  // Hidden tabs switch to the slow spin period (the browser throttles their
+  // timers); visible tabs return to the configured period and drop the done
+  // window, since the user now sees the UI itself.
   const onVisibilityChange = (): void => {
-    if (doc.visibilityState !== 'visible') return
-    doneUntil.clear()
+    const hidden = doc.visibilityState !== 'visible'
+    activeSpinMs = hidden ? spinMs * HIDDEN_SPIN_FACTOR : spinMs
+    if (!hidden) doneUntil.clear()
     evaluate()
   }
 
